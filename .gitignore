@@ -71,3 +71,8 @@ Thumbs.db
 *.dll
 *.exe
 
+
+# build and packaging output
+build/
+packaging/stage/
+packaging/dist/

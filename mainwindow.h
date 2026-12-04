@@ -36,6 +36,8 @@ private slots:
     void on_actionSelect_Greek_lexicon_triggered();
 
     void on_actionSelect_Hebrew_lexicon_triggered();
+    void checkLexicons();
+    bool chooseLexicon(bool greek);
     void keymem(QString memstr);
 
     void on_action_Print_triggered();

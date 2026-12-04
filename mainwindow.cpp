@@ -32,12 +32,17 @@ int hmempos = -1;
 QString source,pwd;
 bool nightmode=true;
 
+// A lexicon is a folder of numbered pages, 1.htm, 2.htm, ...
+static bool lexiconOk(const QString &dir)
+{
+    return !dir.isEmpty() && dir != "none" && QFileInfo::exists(dir + "/1.htm");
+}
+
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
-    char csettings[13]="settings.txt";
     pwd = QDir::currentPath();
     pwd += "/tmp.htm";
     //qDebug() << pwd;
@@ -59,14 +64,8 @@ MainWindow::MainWindow(QWidget *parent)
         f1.fromString(font);
         ui->textBrowser->setFont(f1);
     }
-    if (greek_lexicon == "none") {
-        greek_lexicon = QFileDialog::getExistingDirectory(this,"Select Greek lexicon's directory",".");
-        writeSettings(csettings,"greek",greek_lexicon.toUtf8().constData());
-    }
-    if (hebrew_lexicon == "none") {
-        hebrew_lexicon = QFileDialog::getExistingDirectory(this,"Select Hebrew lexicon's directory",".");
-        writeSettings(csettings,"hebrew",hebrew_lexicon.toUtf8().constData());
-    }
+    // Once the window is up, explain the lexicons before asking for them.
+    QTimer::singleShot(0, this, &MainWindow::checkLexicons);
     if (nightm == "true") {
         nightmode = true;
         ui->action_Nightmode->setChecked(true);
@@ -172,6 +171,11 @@ void MainWindow::on_lineEdit_returnPressed()
     int ns3 = getwordnumericvalue(line,0,0,5);
     QString tphrase = ui->lineEdit->text();
     html = "<left><h2>Phrase: "+tphrase+"</h2></left>";
+    // Without a lexicon the tables below come out empty; say why instead.
+    if (!lexiconOk(greek_lexicon))
+        html += "<p><b>No Greek lexicon selected</b> - Edit &gt; Settings &gt; Select Greek lexicon.</p>";
+    if (!lexiconOk(hebrew_lexicon))
+        html += "<p><b>No Hebrew lexicon selected</b> - Edit &gt; Settings &gt; Select Hebrew lexicon.</p>";
     if (nr==0) {
         html += readbib(ns1,"EO",hebrew_lexicon,greek_lexicon);
         html += readbib(ns2,"Jew",hebrew_lexicon,greek_lexicon);
@@ -188,18 +192,70 @@ void MainWindow::on_lineEdit_returnPressed()
     ui->lineEdit->clear();
 }
 
+static const char *lexiconsUrl = "https://github.com/QTinman/biblex/releases/tag/v0.1.3";
+
+// On a first start the two folder dialogs used to open with no word of what
+// they were for, and cancelling one saved an empty path, so every lookup came
+// back blank and the program never asked again.
+void MainWindow::checkLexicons()
+{
+    if (lexiconOk(greek_lexicon) && lexiconOk(hebrew_lexicon))
+        return;
+    QMessageBox box(this);
+    box.setWindowTitle("Bible Lexicon");
+    box.setIcon(QMessageBox::Information);
+    box.setTextFormat(Qt::RichText);
+    box.setText("Bible Lexicon looks the numbers up in a <b>Greek</b> and a <b>Hebrew</b> lexicon: "
+                "two folders of numbered pages (1.htm, 2.htm, ...). They are not part of the program.<br><br>"
+                "Download <b>greek.zip</b> and <b>hebrew.zip</b> from<br>"
+                "<a href=\"" + QString(lexiconsUrl) + "\">" + QString(lexiconsUrl) + "</a><br>"
+                "unpack them, and select the two folders.<br><br>"
+                "You can also do it later from Edit &gt; Settings.");
+    QPushButton *now = box.addButton("Select folders now", QMessageBox::AcceptRole);
+    box.addButton("Later", QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() != now)
+        return;
+    if (!lexiconOk(greek_lexicon) && chooseLexicon(true) && !lexiconOk(hebrew_lexicon))
+        chooseLexicon(false);
+    else if (!lexiconOk(hebrew_lexicon))
+        chooseLexicon(false);
+}
+
+// Ask for one lexicon folder. A cancelled dialog leaves the setting as it was,
+// and a folder without numbered pages is refused rather than saved.
+bool MainWindow::chooseLexicon(bool greek)
+{
+    const QString lang = greek ? "Greek" : "Hebrew";
+    QString &current = greek ? greek_lexicon : hebrew_lexicon;
+    const QString start = lexiconOk(current) ? current
+                          : QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    for (;;) {
+        const QString dir = QFileDialog::getExistingDirectory(this, "Select the " + lang + " lexicon's folder", start);
+        if (dir.isEmpty())
+            return false;
+        if (lexiconOk(dir)) {
+            current = dir;
+            char csettings[13] = "settings.txt";
+            writeSettings(csettings, greek ? "greek" : "hebrew", dir.toUtf8().constData());
+            return true;
+        }
+        if (QMessageBox::warning(this, "Bible Lexicon",
+                                 "That folder has no 1.htm, so it is not a lexicon folder.\n"
+                                 "Select the folder the " + lang + " zip unpacked into.",
+                                 QMessageBox::Retry | QMessageBox::Cancel) != QMessageBox::Retry)
+            return false;
+    }
+}
+
 void MainWindow::on_actionSelect_Greek_lexicon_triggered()
 {
-    char csettings[13]="settings.txt";
-    greek_lexicon = QFileDialog::getExistingDirectory(this,"Select Greek lexicon's directory",".");
-    writeSettings(csettings,"greek",greek_lexicon.toUtf8().constData());
+    chooseLexicon(true);
 }
 
 void MainWindow::on_actionSelect_Hebrew_lexicon_triggered()
 {
-    char csettings[13]="settings.txt";
-    hebrew_lexicon = QFileDialog::getExistingDirectory(this,"Select Hebrew lexicon's directory",".");
-    writeSettings(csettings,"hebrew",hebrew_lexicon.toUtf8().constData());
+    chooseLexicon(false);
 }
 
 void MainWindow::doPrint(QPrinter * printer)

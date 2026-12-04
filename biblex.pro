@@ -35,3 +35,6 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 RESOURCES += \
     resources.qrc
+
+# The program's icon in Explorer, on shortcuts and in the taskbar (16 to 256 px).
+RC_ICONS = b_black.ico
