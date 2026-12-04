@@ -76,3 +76,4 @@ Thumbs.db
 build/
 packaging/stage/
 packaging/dist/
+packaging/lexicons/

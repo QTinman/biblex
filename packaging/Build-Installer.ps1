@@ -3,7 +3,8 @@
 #     powershell -ExecutionPolicy Bypass -File packaging\Build-Installer.ps1
 #     powershell -ExecutionPolicy Bypass -File packaging\Build-Installer.ps1 -Version 0.2.1
 #
-# Needs the Qt 6.5.2 MinGW kit and Inno Setup 6
+# Needs the Qt 6.5.2 MinGW kit, Inno Setup 6 and, the first time, the GitHub CLI
+# for the lexicon zips
 # (winget install -e --id JRSoftware.InnoSetup). Output: packaging\dist.
 param(
     [string]$Version = "0.2.0",
@@ -42,7 +43,23 @@ Copy-Item (Join-Path $build "release\biblex.exe") $stage
     --no-system-d3d-compiler --no-opengl-sw --compiler-runtime (Join-Path $stage "biblex.exe") | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed." }
 
-foreach ($f in "biblex.exe", "Qt6Core.dll", "Qt6PrintSupport.dll", "platforms\qwindows.dll", "libstdc++-6.dll") {
+# The Greek and Hebrew lexicons ship with the program, unpacked next to it in
+# lexicons\greek and lexicons\hebrew. They are not in git: the two zips come
+# from the v0.1.3 release and are kept in packaging\lexicons, so they are only
+# downloaded once.
+$lexZips = Join-Path $PSScriptRoot "lexicons"
+New-Item -ItemType Directory -Force $lexZips | Out-Null
+foreach ($name in "greek", "hebrew") {
+    $zip = Join-Path $lexZips "$name.zip"
+    if (-not (Test-Path $zip)) {
+        & "$env:ProgramFiles\GitHub CLI\gh.exe" release download v0.1.3 -R QTinman/biblex -p "$name.zip" -D $lexZips
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $zip)) { throw "Could not download $name.zip from the v0.1.3 release." }
+    }
+    Expand-Archive -Path $zip -DestinationPath (Join-Path $stage "lexicons") -Force
+}
+
+foreach ($f in "biblex.exe", "Qt6Core.dll", "Qt6PrintSupport.dll", "platforms\qwindows.dll", "libstdc++-6.dll",
+               "lexicons\greek\1.htm", "lexicons\hebrew\1.htm") {
     if (-not (Test-Path (Join-Path $stage $f))) { throw "Staging is missing $f - not packaging it." }
 }
 

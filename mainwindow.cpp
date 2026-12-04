@@ -57,6 +57,14 @@ MainWindow::MainWindow(QWidget *parent)
     QString font = readSettings("settings.txt","font");
     greek_lexicon = readSettings("settings.txt","greek");
     hebrew_lexicon = readSettings("settings.txt","hebrew");
+    // The installer ships both lexicons next to the program. A folder the user
+    // chose themselves wins; an unset or broken one falls back to the bundled
+    // copy, so an installed Biblex opens straight into working lookups.
+    const QString bundled = QCoreApplication::applicationDirPath() + "/lexicons/";
+    if (!lexiconOk(greek_lexicon) && lexiconOk(bundled + "greek"))
+        greek_lexicon = bundled + "greek";
+    if (!lexiconOk(hebrew_lexicon) && lexiconOk(bundled + "hebrew"))
+        hebrew_lexicon = bundled + "hebrew";
     QString nightm = readSettings("settings.txt","nightmode");
     //qDebug() << font;
     if (font != "none") {

@@ -7,8 +7,9 @@
 ; shortcuts start it in Documents\Biblex. An update or uninstall replaces the
 ; program and leaves the settings.
 ;
-; The Greek and Hebrew lexicons are not part of the installer: the program
-; explains on its first start where to get them and asks for their folders.
+; The Greek and Hebrew lexicons ship with it, in {app}\lexicons: read-only
+; reference data, so the program folder is their place. A lexicon folder the
+; user picks themselves (Edit > Settings) still takes precedence.
 
 #ifndef AppVersion
   #define AppVersion "0.2.0"
